@@ -158,12 +158,14 @@ FocusScope {
             genericName: view.sys.tr("Ответ появится здесь же"),
             keys: ""
         }];
+        var toolRow = view.quickToolItem(query);
         var all = DesktopEntries.applications ? DesktopEntries.applications.values : [];
         var starts = [], contains = [];
         // Свои строки держим отдельным списком, а не в starts: тот в конце
         // сортируется по алфавиту, и «Агенты» уехали бы в середину выдачи.
         // Их спрашивают по имени, прицельно, поэтому место у них первое.
         var pinned = [];
+        if (toolRow) pinned.push(toolRow);
         for (var b = 0; b < view.extras.length; b++) {
             var bi = view.extras[b];
             // С пустым запросом своя строка идёт в общий список и встаёт по
@@ -266,45 +268,185 @@ FocusScope {
         }
     }
 
-    // ------------------------------------------------------------ калькулятор
-    // Если в строке только числа и знаки — считаем и показываем ответ первым.
-    // Enter копирует результат. Разрешён строго безопасный набор символов,
-    // чтобы в вычисление не попало ничего постороннего.
+    // ------------------------------------------------- media downloaders & tools
+    // Quick commands: mp4, mp3, gif (incl. "gif 1,2,3"), img, ocr
+    function quickToolItem(raw) {
+        var s = String(raw || "").trim();
+        if (!s.length) return null;
+        var m = /^(mp4|mp3|gif|img|ocr)(?:\s+(.*))?$/i.exec(s);
+        if (!m) return null;
+        var cmd = m[1].toLowerCase();
+        var rest = String(m[2] || "").trim();
+        var home = Quickshell.env("HOME") || "/home/ryperil";
+        if (cmd === "ocr") {
+            return {
+                builtin: "tool", id: "panacea:tool:ocr",
+                glyph: String.fromCodePoint(0xF02AA),          // md-text_recognition / scan
+                name: "OCR Screen Region → Clipboard",
+                genericName: "Select an area to extract text",
+                argv: [home + "/.local/bin/ocr-shot"]
+            };
+        }
+        var meta = {
+            mp4: { label: "Download MP4", sub: "~/Videos/mp4/", glyph: String.fromCodePoint(0xF0567) },
+            mp3: { label: "Download MP3", sub: "~/Music/mp3/", glyph: String.fromCodePoint(0xF075A) },
+            gif: { label: "Download GIF", sub: "~/Pictures/gifs/", glyph: String.fromCodePoint(0xF021F) },
+            img: { label: "Download Image → Clipboard", sub: "~/Pictures/img/", glyph: String.fromCodePoint(0xF02E9) }
+        }[cmd];
+        var bin = home + "/.local/bin/" + cmd;
+        var argv = rest.length ? [bin].concat(rest.split(/\s+/)) : [bin];
+        var suffix = rest.length ? (" — " + rest) : " (from clipboard)";
+        return {
+            builtin: "tool",
+            id: "panacea:tool:" + cmd,
+            glyph: meta.glyph,
+            name: meta.label + suffix,
+            genericName: meta.sub + (cmd === "gif" && !rest.length ? "  ·  tip: gif 1,2,3 for specific items" : ""),
+            argv: argv
+        };
+    }
+
+    // ------------------------------------------------ калькулятор / currency / qalc
+    // Instant JS eval for pure arithmetic, upgraded with live qalc for currency
+    // conversions (e.g. "10 usd", "usd 10", "500k idr", "10 usd to jpy"),
+    // units ("100 F to C", "5 km to mi"), percentages ("15% of 450k"), and math fns.
+    property string qalcQuery: ""
+    property string qalcResult: ""
+
+    function normalizeCalcQuery(raw) {
+        var s = String(raw || "").trim();
+        if (!s.length) return "";
+        if (s.charAt(0) === "=") return s.slice(1).trim();
+
+        // Expand k/m/b suffixes attached to numbers (e.g. 500k idr -> 500000 idr)
+        var expanded = s.replace(/\b(\d+(?:\.\d+)?)([kmb])\b/gi, function(_, num, unit) {
+            var mult = unit.toLowerCase() === "k" ? 1e3 : (unit.toLowerCase() === "m" ? 1e6 : 1e9);
+            return String(parseFloat(num) * mult);
+        });
+
+        // Temperature shorthand: "100 F to C" -> "100 degF to degC" (F alone is Farad in qalc)
+        expanded = expanded.replace(/^(-?\d+(?:[.,]\d+)?)\s*°?\s*([FC])\s+(?:to|in)\s+°?\s*([FC])$/i, function(_, num, fromU, toU) {
+            return num.replace(",", ".") + " deg" + fromU.toUpperCase() + " to deg" + toU.toUpperCase();
+        });
+
+        var curList = "usd|idr|eur|gbp|jpy|sgd|myr|aud|cad|cny|chf|krw|thb|inr|php|vnd|hkd|twd|nzd|sar|aed|btc|eth";
+
+        // Number + currency: "10 usd" -> "10 USD to IDR", "50000 idr" -> "50000 IDR to USD"
+        var soloCur = new RegExp("^(\\d+(?:[.,]\\d+)?)\\s*(" + curList + ")$", "i").exec(expanded);
+        if (soloCur) {
+            var amt = soloCur[1].replace(",", ".");
+            var code = soloCur[2].toUpperCase();
+            return amt + " " + code + " to " + (code === "IDR" ? "USD" : "IDR");
+        }
+
+        // Currency + number: "usd 10" / "sgd 40" / "idr 500000"
+        var leadCur = new RegExp("^(" + curList + ")\\s+(\\d+(?:[.,]\\d+)?)$", "i").exec(expanded);
+        if (leadCur) {
+            var lCode = leadCur[1].toUpperCase();
+            var lAmt = leadCur[2].replace(",", ".");
+            return lAmt + " " + lCode + " to " + (lCode === "IDR" ? "USD" : "IDR");
+        }
+
+        // Explicit currency pair: "10 usd to jpy" / "10 usd in eur"
+        var pairCur = new RegExp("^(\\d+(?:[.,]\\d+)?)\\s*(" + curList + ")\\s+(?:to|in)\\s+(" + curList + ")$", "i").exec(expanded);
+        if (pairCur) {
+            return pairCur[1].replace(",", ".") + " " + pairCur[2].toUpperCase() + " to " + pairCur[3].toUpperCase();
+        }
+
+        // Math functions or expressions with operators / unit conversions / percentages
+        if (/^(?:sqrt|sin|cos|tan|log|ln|abs|hex|bin)\s*\(/i.test(expanded)) return expanded;
+        if (/^[\d(.\-]/.test(expanded) && (/[+\-*\/^%()]/.test(expanded) || /\b(?:to|in|of)\b/i.test(expanded))) {
+            return expanded;
+        }
+        return "";
+    }
+
     readonly property bool isMath: {
         var q = query.trim();
         if (q.length < 3) return false;
-        if (!/[+\-*/^%]/.test(q)) return false;         // должен быть хоть один знак
-        return /^[0-9\s+\-*/().,%^]+$/.test(q);
+        if (!/[+\-*/^]/.test(q)) return false;         // % handled by qalc for "450k - 20%"
+        return /^[0-9\s+\-*/().,^]+$/.test(q);
     }
 
-    readonly property string mathResult: {
+    readonly property string jsMathResult: {
         if (!isMath) return "";
         try {
             var e = query.trim().replace(/,/g, ".").replace(/\^/g, "**");
             var r = Function('"use strict"; return (' + e + ')')();
             if (typeof r !== "number" || !isFinite(r)) return "";
-            // убираем хвост из-за плавающей точки: 0.1+0.2 -> 0.3
             return String(parseFloat(r.toFixed(10)));
         } catch (err) {
             return "";
         }
     }
 
+    readonly property string mathResult: view.jsMathResult.length > 0 ? view.jsMathResult : view.qalcResult
+
+    Process {
+        id: pQalc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var out = String(text || "").trim();
+                if (!out || /^error:/i.test(out)) { view.qalcResult = ""; return; }
+                var lines = out.split(/\r?\n/).filter(function(l) {
+                    var t = l.trim();
+                    return t.length > 0 && !/^(warning|error):/i.test(t);
+                });
+                view.qalcResult = lines.length > 0 ? lines[lines.length - 1].trim() : "";
+            }
+        }
+    }
+
+    Timer {
+        id: qalcDebounce
+        interval: 85
+        repeat: false
+        onTriggered: {
+            if (view.jsMathResult.length > 0) { view.qalcResult = ""; return; }
+            var expr = view.normalizeCalcQuery(view.query);
+            view.qalcQuery = expr;
+            if (!expr.length) { view.qalcResult = ""; return; }
+            pQalc.running = false;
+            pQalc.command = ["qalc", "-t", expr];
+            pQalc.running = true;
+        }
+    }
+
     Process { id: pCopyCalc }
     function copyResult() {
         if (mathResult.length === 0) return;
-        pCopyCalc.command = ["sh", "-c", "printf '%s' \"$1\" | wl-copy", "_", mathResult];
-        pCopyCalc.running = true;
+        Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" | wl-copy", "_", mathResult]);
         sys.closeLauncher();
     }
 
-    onQueryChanged: index = 0
+    onQueryChanged: {
+        index = 0;
+        if (jsMathResult.length > 0) {
+            qalcDebounce.stop();
+            qalcQuery = query.trim();
+            qalcResult = "";
+        } else {
+            var expr = normalizeCalcQuery(query);
+            if (!expr.length) {
+                qalcDebounce.stop();
+                qalcQuery = "";
+                qalcResult = "";
+            } else {
+                qalcDebounce.restart();
+            }
+        }
+    }
     onResultsChanged: if (index >= results.length) index = Math.max(0, results.length - 1)
 
     function launch() {
         if (view.mathResult.length > 0) { copyResult(); return; }
         var app = results[index];
         if (!app) return;
+        if (app.builtin === "tool") {
+            Quickshell.execDetached(app.argv);
+            sys.closeLauncher();
+            return;
+        }
         // Свою строку не запускаем как программу — она открывает страницу
         // острова. Но в недавние попадает наравне с приложениями: её открыли
         // из того же списка и тем же Enter, и в следующий раз она должна
@@ -361,7 +503,7 @@ FocusScope {
                     id: input
                     focus: true
                     Layout.fillWidth: true
-                    placeholderText: view.sys.tr("Поиск приложений…")
+                    placeholderText: "Search apps · mp4 / mp3 / gif / img · calc / fx…"
                     color: view.sys.colFg
                     placeholderTextColor: view.sys.colMuted
                     font { family: view.sys.fontFam; pixelSize: 13 }
@@ -409,12 +551,24 @@ FocusScope {
                     fontFam: view.sys.fontFam
                     size: view.sys.iconSize - 2
                 }
-                Text {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    text: view.mathResult
-                    color: view.sys.colFg
-                    elide: Text.ElideRight
-                    font { family: view.sys.fontFam; pixelSize: view.sys.fontSize + 3; bold: true }
+                    spacing: 0
+                    Text {
+                        Layout.fillWidth: true
+                        text: view.mathResult
+                        color: view.sys.colFg
+                        elide: Text.ElideRight
+                        font { family: view.sys.fontFam; pixelSize: view.sys.fontSize + 3; bold: true }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: view.qalcQuery.length > 0 && view.jsMathResult.length === 0
+                        text: view.qalcQuery
+                        color: view.sys.colMuted
+                        elide: Text.ElideRight
+                        font { family: view.sys.fontFam; pixelSize: 10 }
+                    }
                 }
                 Text {
                     text: "Enter"

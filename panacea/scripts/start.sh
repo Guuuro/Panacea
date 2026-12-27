@@ -21,7 +21,13 @@ compat="${XDG_DATA_HOME:-$HOME/.local/share}/panacea/compat-lib"
 # Existing local installations may keep their compatibility libraries here.
 [ -d "$compat" ] || compat="$HOME/.local/lib/panacea-compat"
 export QSG_RENDER_LOOP="${QSG_RENDER_LOOP:-threaded}"
-if [ -e /dev/nvidia0 ] && [ -f /usr/share/glvnd/egl_vendor.d/10_nvidia.json ]; then
+# On hybrid AMD iGPU + NVIDIA dGPU laptops, keep the desktop shell strictly on
+# Mesa/Radeon iGPU so Quickshell never wakes the dGPU or does cross-GPU PRIME copies.
+if [ -f /usr/share/glvnd/egl_vendor.d/50_mesa.json ] && [ -f /usr/share/vulkan/icd.d/radeon_icd.json ]; then
+    export __EGL_VENDOR_LIBRARY_FILENAMES="${__EGL_VENDOR_LIBRARY_FILENAMES:-/usr/share/glvnd/egl_vendor.d/50_mesa.json}"
+    export VK_DRIVER_FILES="${VK_DRIVER_FILES:-/usr/share/vulkan/icd.d/radeon_icd.json}"
+    export VK_ICD_FILENAMES="${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/radeon_icd.json}"
+elif [ -e /dev/nvidia0 ] && [ -f /usr/share/glvnd/egl_vendor.d/10_nvidia.json ]; then
     export __EGL_VENDOR_LIBRARY_FILENAMES="${__EGL_VENDOR_LIBRARY_FILENAMES:-/usr/share/glvnd/egl_vendor.d/10_nvidia.json}"
 fi
 # Dunst can be D-Bus activated while Panacea is restarting and then owns the

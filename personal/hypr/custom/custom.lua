@@ -1,5 +1,9 @@
 -- Personal Hyprland overrides for Panacea (preserved across updates)
 
+-- ---- Hardware Decode & Wayland Browser Env ----
+hl.env("LIBVA_DRIVER_NAME", "radeonsi")
+hl.env("MOZ_ENABLE_WAYLAND", "1")
+
 -- ---- Hardware Monitors + Off-Screen AI-SANDBOX ----
 hl.monitor({ output = "eDP-1",  mode = "1920x1080@180", position = "0x0",        scale = 1 })
 hl.monitor({ output = "LVDS-1", mode = "1366x768@60",   position = "0x0",        scale = 1 })
@@ -69,6 +73,11 @@ hl.bind("SUPER + ALT + T", hl.dsp.exec_cmd(HOME .. "/.local/bin/ocr-shot"))
 hl.bind("Page_Up",         hl.dsp.exec_cmd(HOME .. "/.local/bin/autoclicker"))
 
 -- ---- Personal Gaming & Communication Window Rules ----
+hl.window_rule({
+    name   = "browsers-no-vrr",
+    match  = { class = "(?i)^(zen|zen-browser|zen-alpha|firefox|chromium|brave-browser)$" },
+    no_vrr = true,
+})
 hl.window_rule({
     name      = "comm-special-workspace",
     match     = { class = "(?i)^(discord|vesktop|zapzap|com\\.rtosta\\.zapzap)$" },

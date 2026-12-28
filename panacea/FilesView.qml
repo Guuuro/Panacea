@@ -95,6 +95,49 @@ Item {
     ListModel { id: apps }
 
     readonly property string scripts: view.sys.scriptDir + "/files.sh"
+    readonly property string thumbScript: view.sys.scriptDir + "/file-thumbs.py"
+    property var    thumbMap: ({})
+    property int    thumbRev: 0
+
+    function isVideoEntry(m) {
+        if (!m || m.eType === "d") return false;
+        var mime = String(m.eMime || "");
+        if (mime.indexOf("video/") === 0) return true;
+        var n = String(m.eName || "").toLowerCase();
+        return /\.(mp4|mkv|webm|mov|m4v|avi|flv|ts|wmv|ogv|3gp)$/.test(n);
+    }
+
+    function thumbFor(name) {
+        var _ = view.thumbRev;
+        var p = view.thumbMap[String(name || "")];
+        return p ? ("file://" + p) : "";
+    }
+
+    function loadThumbs() {
+        pThumbs.running = false;
+        view.thumbMap = {};
+        view.thumbRev++;
+        if (!view.dir || !view.dir.length) return;
+        pThumbs.command = ["python3", view.thumbScript, view.dir];
+        pThumbs.running = true;
+    }
+
+    Process {
+        id: pThumbs
+        stdout: SplitParser {
+            onRead: line => {
+                var tab = line.indexOf("\t");
+                if (tab <= 0) return;
+                var name = line.substring(0, tab);
+                var path = line.substring(tab + 1).trim();
+                if (!path.length) return;
+                view.thumbMap[name] = path;
+                view.thumbRev++;
+            }
+        }
+    }
+
+    Component.onDestruction: { pThumbs.running = false; }
 
     focus: true
     Component.onCompleted: {
@@ -125,7 +168,7 @@ Item {
                 });
             }
         }
-        onRunningChanged: if (!running) view.applyFilter()
+        onRunningChanged: if (!running) { view.applyFilter(); view.loadThumbs(); }
     }
 
     Process {
@@ -1769,10 +1812,37 @@ Item {
                             anchors.rightMargin: 11
                             spacing: 10
 
-                            Text {
-                                text: view.iconFor(row.model)
-                                color: row.model.eType === "d" ? view.sys.colOn : view.sys.colMuted
-                                font { family: view.sys.fontFam; pixelSize: 19 }
+                            Item {
+                                Layout.preferredWidth: 28
+                                Layout.preferredHeight: 28
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    visible: rowThumb.status === Image.Ready
+                                    color: Qt.rgba(1, 1, 1, 0.04)
+                                    border.color: Qt.rgba(1, 1, 1, 0.14)
+                                    border.width: 1
+                                    clip: true
+
+                                    Image {
+                                        id: rowThumb
+                                        anchors.fill: parent
+                                        anchors.margins: 1
+                                        source: view.thumbFor(row.model.eName)
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        cache: false
+                                        sourceSize.width: 56
+                                        sourceSize.height: 56
+                                    }
+                                }
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: rowThumb.status !== Image.Ready
+                                    text: view.iconFor(row.model)
+                                    color: row.model.eType === "d" ? view.sys.colOn : view.sys.colMuted
+                                    font { family: view.sys.fontFam; pixelSize: 19 }
+                                }
                             }
                             Text {
                                 Layout.fillWidth: true
@@ -1875,7 +1945,7 @@ Item {
                     onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
 
                     cellWidth: Math.floor(width / view.gridCols)
-                    cellHeight: 104
+                    cellHeight: 122
 
                     // Мышью не таскается — по той же причине, что и список:
                     // зажатая кнопка здесь берёт файл, а не крутит содержимое.
@@ -2007,12 +2077,58 @@ Item {
                             anchors.rightMargin: 6
                             spacing: 6
 
-                            Text {
+                            Item {
                                 Layout.alignment: Qt.AlignHCenter
-                                text: view.iconFor(tile.model)
-                                color: tile.model.eType === "d" ? view.sys.colOn
-                                                                : view.sys.colMuted
-                                font { family: view.sys.fontFam; pixelSize: 34 }
+                                Layout.preferredWidth: Math.min(tile.width - 14, 96)
+                                Layout.preferredHeight: 62
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    visible: tileThumb.status === Image.Ready
+                                    color: Qt.rgba(1, 1, 1, 0.04)
+                                    border.color: Qt.rgba(1, 1, 1, 0.14)
+                                    border.width: 1
+                                    clip: true
+
+                                    Image {
+                                        id: tileThumb
+                                        anchors.fill: parent
+                                        anchors.margins: 1
+                                        source: view.thumbFor(tile.model.eName)
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        cache: false
+                                        sourceSize.width: 192
+                                        sourceSize.height: 124
+                                    }
+
+                                    // Tiny video badge in bottom-right corner
+                                    Rectangle {
+                                        visible: view.isVideoEntry(tile.model)
+                                        anchors.right: parent.right
+                                        anchors.bottom: parent.bottom
+                                        anchors.margins: 4
+                                        width: 18
+                                        height: 14
+                                        radius: 4
+                                        color: Qt.rgba(0, 0, 0, 0.72)
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "▶"
+                                            color: "#ffffff"
+                                            font { pixelSize: 8 }
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: tileThumb.status !== Image.Ready
+                                    text: view.iconFor(tile.model)
+                                    color: tile.model.eType === "d" ? view.sys.colOn
+                                                                    : view.sys.colMuted
+                                    font { family: view.sys.fontFam; pixelSize: 34 }
+                                }
                             }
                             Text {
                                 Layout.fillWidth: true

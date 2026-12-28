@@ -26,11 +26,8 @@ if [ -f "$STATE" ]; then
 fi
 echo "$(now_ms) $streak" > "$STATE"
 
-# --- шаг растёт по мере удержания
-if   [ "$streak" -lt 4 ];  then STEP=5
-elif [ "$streak" -lt 10 ]; then STEP=10
-else                            STEP=20
-fi
+# --- шаг 2% (ровные шаги без резких скачков)
+STEP=2
 
 cur_pct() {
     # "Volume: 0.45" либо "Volume: 0.45 [MUTED]"

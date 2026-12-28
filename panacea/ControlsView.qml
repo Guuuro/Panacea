@@ -828,8 +828,8 @@ Item {
                 valueText: !vol.a ? "—"
                     : vol.a.muted ? view.sys.tr("Без звука")
                                   : Math.round(vol.shown * 100) + "%"
-                // шаг 5%, как у мультимедийных клавиш
-                onSetFrac: f => { if (vol.a) vol.a.volume = Math.round(f * 20) / 20; }
+                // шаг 2%, как у мультимедийных клавиш
+                onSetFrac: f => { if (vol.a) vol.a.volume = Math.round(f * 50) / 50; }
                 onIconClicked: if (vol.a) vol.a.muted = !vol.a.muted
             }
         }

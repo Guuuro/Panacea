@@ -4979,9 +4979,9 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
 
     // Пока поверх экрана развёрнутое окно, пилюли не видно совсем.
-    // Показываем её обратно, если панель раскрыли клавишами или если
-    // нужно показать уровень громкости/яркости.
-    visible: !root.fullscreenActive || root.expanded || root.osdActive
+    // Показываем её обратно, если панель раскрыли клавишами, если нужно
+    // показать уровень громкости/яркости или пришло уведомление.
+    visible: !root.fullscreenActive || root.expanded || root.osdActive || root.toastActive
 
     Process {
         id: pCloseWin
@@ -5003,7 +5003,7 @@ PanelWindow {
     // раскрытая панель, перетаскивание, громкость — держит его на экране.
     readonly property bool pillHidden: root.cfg.pillAutoHide
                                        && !root.expanded && !root.holdOpen
-                                       && !root.osdActive && !root.pillDragging
+                                       && !root.osdActive && !root.toastActive && !root.pillDragging
                                        && !revealHover.hovered && !capsuleHover.hovered
 
     // Появление из-за кромки — не повод раскрываться. Остров выезжает прямо

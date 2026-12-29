@@ -18,6 +18,8 @@ FocusScope {
     implicitHeight: col.implicitHeight
 
     readonly property string path: sys.mediaPath
+    readonly property string mediaUrl: path && path.length
+        ? "file://" + String(path).split("/").map(encodeURIComponent).join("/") : ""
     readonly property string fileName: String(path).split("/").pop()
     readonly property string ext: String(fileName).split(".").pop().toLowerCase()
     readonly property bool isVideo: ["mp4", "mkv", "webm", "mov", "avi", "m4v", "wmv", "flv",
@@ -386,7 +388,7 @@ FocusScope {
                 id: shotAnim
                 anchors.fill: parent
                 visible: !view.isVideo && view.isAnimated
-                source: (!view.isVideo && view.isAnimated) ? "file://" + view.path : ""
+                source: (!view.isVideo && view.isAnimated) ? view.mediaUrl : ""
                 fillMode: Image.PreserveAspectFit
                 playing: visible
                 cache: true
@@ -395,7 +397,7 @@ FocusScope {
                 id: shotStill
                 anchors.fill: parent
                 visible: !view.isVideo && !view.isAnimated
-                source: (!view.isVideo && !view.isAnimated) ? "file://" + view.path : ""
+                source: (!view.isVideo && !view.isAnimated) ? view.mediaUrl : ""
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 cache: true
@@ -436,7 +438,7 @@ FocusScope {
 
             MediaPlayer {
                 id: player
-                source: view.isVideo ? "file://" + view.path : ""
+                source: view.isVideo ? view.mediaUrl : ""
                 videoOutput: vout
                 audioOutput: AudioOutput { id: aout; volume: 0.9 }
                 onDurationChanged: {

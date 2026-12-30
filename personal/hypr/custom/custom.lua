@@ -54,6 +54,12 @@ hl.bind("SUPER + C", hl.dsp.exec_cmd(QS .. "chat"))
 -- Force-kill stubborn windows that ignore WM_DELETE_WINDOW (e.g. ONLYOFFICE / frozen games)
 hl.bind("SUPER + SHIFT + Q", hl.dsp.exec_cmd("sh -c 'pid=$(hyprctl -j activewindow | jq -r \".pid // empty\"); [ -n \"$pid\" ] && [ \"$pid\" -gt 1 ] && kill -9 \"$pid\"'"))
 
+-- Fullscreen toggle with a brief transient island toast ("Fullscreen ON / OFF")
+hl.bind("SUPER + F", function()
+    hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
+    hl.exec_cmd("sh -c 'sleep 0.05; fs=$(hyprctl -j activewindow | jq -r \".fullscreen // 0\"); if [ \"$fs\" != \"0\" ]; then lbl=\"Fullscreen ON\"; else lbl=\"Fullscreen OFF\"; fi; notify-send -u low -t 1100 -h boolean:transient:true -h string:x-canonical-private-synchronous:fullscreen \"$lbl\"'")
+end)
+
 -- Window cycling
 hl.bind("ALT + Tab",         hl.dsp.window.cycle_next())
 hl.bind("ALT + SHIFT + Tab", hl.dsp.window.cycle_next({ next = false }))
@@ -98,6 +104,11 @@ hl.window_rule({
     match            = { class = "(?i)^(steam_app_.*|steam_proton|.*\\.exe.*|sober|org\\.vinegarhq\\.Sober|gamescope|lutris|heroic|wine|Wine|net\\.lutris\\..*|com\\.heroicgameslauncher\\..*|nadare|io\\.github\\.frostlinuxdev\\.Nadare)$" },
     render_unfocused = true,
     idle_inhibit     = "always",
+})
+hl.window_rule({
+    name       = "games-auto-fullscreen",
+    match      = { class = "(?i)^(sober|org\\.vinegarhq\\.Sober|steam_app_.*|gamescope)$" },
+    fullscreen = true,
 })
 hl.window_rule({
     name   = "game-webviews-float",

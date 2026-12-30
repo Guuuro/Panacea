@@ -23,7 +23,7 @@
     "bind_focusLeft": "SUPER + left",
     "bind_focusRight": "SUPER + right",
     "bind_focusUp": "SUPER + up",
-    "bind_fullscreen": "SUPER + F",
+    "bind_fullscreen": "",
     "bind_launchpad": "SUPER + G",
     "bind_lidOff": "switch:off:Lid Switch",
     "bind_lidOn": "switch:on:Lid Switch",

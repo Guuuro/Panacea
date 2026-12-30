@@ -1914,12 +1914,12 @@ PanelWindow {
         Drag.supportedActions: Qt.CopyAction | Qt.MoveAction
         Drag.proposedAction: Qt.CopyAction
         Drag.mimeData: ({ "text/uri-list": fileDrag.uri,
-                          "text/plain": decodeURI(fileDrag.uri.replace(/file:\/\//g, "")) })
+                          "text/plain": decodeURI(fileDrag.uri.trim().replace(/file:\/\//g, "")) })
     }
     Timer {
-        id: fileDragStart
-        interval: 90        // даём панели уехать вниз, потом начинаем drag
-        onTriggered: fileDrag.Drag.active = true
+        id: fileDragCollapse
+        interval: 16        // начинаем Wayland drag пока у окна есть pointer grab, потом сворачиваем панель
+        onTriggered: root.collapse()
     }
 
     // ------------------------------------------------------ обзор столов
@@ -2135,10 +2135,9 @@ PanelWindow {
     // и ждать её уезда тоже, перетаскивание начинается сразу.
     function startFileDrag(path, fromWindow) {
         var list = Array.isArray(path) ? path : [path];
-        fileDrag.uri = list.map(function (p) { return "file://" + String(p).split("/").map(encodeURIComponent).join("/"); }).join("\r\n");
-        if (fromWindow) { fileDrag.Drag.active = true; return; }
-        root.collapse();
-        fileDragStart.restart();
+        fileDrag.uri = list.map(function (p) { return "file://" + String(p).split("/").map(encodeURIComponent).join("/"); }).join("\r\n") + "\r\n";
+        if (!fromWindow) fileDragCollapse.restart();
+        fileDrag.Drag.active = true;
     }
 
     // Высота списка в проводнике фиксирована: иначе панель прыгала на каждой
@@ -4441,7 +4440,7 @@ PanelWindow {
         root.filesClipPaths = paths;
         root.filesClipMode = mode;
         // и в системный буфер — чтобы вставить можно было и в другие программы
-        var uris = paths.map(function (p) { return "file://" + String(p).split("/").map(encodeURIComponent).join("/"); }).join("\r\n");
+        var uris = paths.length ? paths.map(function (p) { return "file://" + String(p).split("/").map(encodeURIComponent).join("/"); }).join("\r\n") + "\r\n" : "";
         pClipOut.command = ["sh", "-c", "printf '%s' \"$1\" | wl-copy --type text/uri-list", "_", uris];
         pClipOut.running = false;
         pClipOut.running = true;

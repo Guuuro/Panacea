@@ -1882,8 +1882,9 @@ Item {
                             property real pressX: 0
                             property real pressY: 0
 
-                            onPressed: mouse => { pressX = mouse.x; pressY = mouse.y; }
+                            onPressed: mouse => { dragging = false; pressX = mouse.x; pressY = mouse.y; }
                             onReleased: dragging = false
+                            onCanceled: dragging = false
                             onPositionChanged: mouse => {
                                 if (dragging || !pressed || mouse.buttons !== Qt.LeftButton) return;
                                 // порог, чтобы обычный клик не превращался в перетаскивание
@@ -2158,8 +2159,9 @@ Item {
                             property real pressX: 0
                             property real pressY: 0
 
-                            onPressed: mouse => { pressX = mouse.x; pressY = mouse.y; }
+                            onPressed: mouse => { dragging = false; pressX = mouse.x; pressY = mouse.y; }
                             onReleased: dragging = false
+                            onCanceled: dragging = false
                             onPositionChanged: mouse => {
                                 if (dragging || !pressed || mouse.buttons !== Qt.LeftButton) return;
                                 if (Math.abs(mouse.x - pressX) < 12

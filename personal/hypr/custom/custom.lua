@@ -111,6 +111,11 @@ hl.window_rule({
     fullscreen = true,
 })
 hl.window_rule({
+    name   = "sober-no-vrr",
+    match  = { class = "(?i)^(sober|org\\.vinegarhq\\.Sober)$" },
+    no_vrr = true,
+})
+hl.window_rule({
     name   = "game-webviews-float",
     match  = { title = "(?i).*(ZFGameBrowser|KRSDK|GRYPHLINK|WebView|HoYo|Account.*Login|Event.*Web).*" },
     float  = true,

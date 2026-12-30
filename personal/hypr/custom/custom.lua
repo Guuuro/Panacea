@@ -1,8 +1,9 @@
 -- Personal Hyprland overrides for Panacea (preserved across updates)
 
--- ---- Hardware Decode & Wayland Browser Env ----
+-- ---- Hardware Decode, Wayland Browser & Java Swing Env ----
 hl.env("LIBVA_DRIVER_NAME", "radeonsi")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
+hl.env("_JAVA_AWT_WM_NONREPARENTING", "1")
 
 -- ---- Hardware Monitors + Off-Screen AI-SANDBOX ----
 hl.monitor({ output = "eDP-1",  mode = "1920x1080@180", position = "0x0",        scale = 1 })

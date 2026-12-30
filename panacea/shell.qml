@@ -4815,7 +4815,10 @@ PanelWindow {
         function launchpad(): void { root.toggleLaunchpad(); }
         // Всегда плитки Wi-Fi/Bluetooth, даже когда играет музыка
         function controls(): void { root.togglePage("main"); }
-        function chat(): void { root.page = "chat"; root.expanded = true; root.holdOpen = true; }
+        function chat(): void {
+            if (root.expanded && root.page === "chat") { root.collapse(); return; }
+            root.islandChatService = "chat"; root.page = "chat"; root.expanded = true; root.holdOpen = true;
+        }
         function chatService(name: string): void { if (["chat", "gemini", "chatgpt", "deepseek"].indexOf(name) < 0) return; root.islandChatService = name; root.page = "chat"; root.expanded = true; root.holdOpen = true; }
         function wifi(): void {
             if (root.expanded && root.page === "wifi") { root.collapse(); return; }

@@ -4,12 +4,16 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 
-Item {
+FocusScope {
     id: view
     required property var sys
     implicitHeight: 520
     property string service: sys.islandChatService
-    onServiceChanged: sys.islandChatService = service
+    onServiceChanged: {
+        sys.islandChatService = service;
+        if (service === "chat" && !pickerOpen) input.forceActiveFocus();
+    }
+    FocusGrabber { target: input }
     Connections { target: view.sys; function onIslandChatServiceChanged() { if (view.service !== view.sys.islandChatService) view.service = view.sys.islandChatService; } }
     property var attachments: []
     property bool busy: false
@@ -161,7 +165,7 @@ Item {
                         id: inputScroll; anchors.fill: parent; clip: true
                         contentWidth: width; contentHeight: Math.max(height, input.contentHeight)
                         TextEdit {
-                            id: input; width: inputScroll.width; y: Math.max(0, (inputScroll.height - contentHeight) / 2); height: contentHeight
+                            id: input; focus: true; width: inputScroll.width; y: Math.max(0, (inputScroll.height - contentHeight) / 2); height: contentHeight
                             color: view.sys.colFg; font { family: view.sys.fontBody; pixelSize: 13 }
                             wrapMode: TextEdit.Wrap; selectByMouse: true
                             onCursorRectangleChanged: {
@@ -170,7 +174,8 @@ Item {
                             }
                             Keys.onPressed: event => {
                                 if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) { if (!pasteImage.running) pasteImage.running = true; event.accepted = true; }
-                                else if ((event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) { view.send(); event.accepted = true; }
+                                else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) { view.send(); event.accepted = true; }
+                                else if (event.key === Qt.Key_Escape) { if (!view.goBack()) view.sys.collapse(); event.accepted = true; }
                             }
                         }
                         Text { anchors.verticalCenter: parent.verticalCenter; visible: !input.text; text: view.sys.tr("Сообщение…"); color: view.sys.colMuted; font { family: view.sys.fontBody; pixelSize: 13 } }
@@ -192,6 +197,6 @@ Item {
         visible: view.service === "chat" && view.sys.islandChatMessages.length === 0 && view.visibleEvents.length === 0 && !view.busy && !view.pickerOpen
         Text { anchors.horizontalCenter: parent.horizontalCenter; text: "✦"; color: view.sys.colFg; font.pixelSize: 28 }
         Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: view.sys.tr("Спросите что угодно"); color: view.sys.colFg; font { family: view.sys.fontDisplay; pixelSize: 19; bold: true } }
-        Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: view.sys.tr("Добавьте адрес API, модель и ключ в настройках лаунчера."); color: view.sys.colMuted; font.pixelSize: 12 }
+        Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: (view.sys.cfg.aiUrl && view.sys.cfg.aiModel) ? view.sys.cfg.aiModel : view.sys.tr("Добавьте адрес API, модель и ключ в настройках лаунчера."); color: view.sys.colMuted; font.pixelSize: 12 }
     }
 }

@@ -48,6 +48,8 @@ local QS = "qs -c " .. HOME .. "/.config/panacea ipc call pill "
 
 -- Tap Super alone -> Panacea launcher (alongside Super+Space)
 hl.bind("SUPER + Super_L", hl.dsp.exec_cmd(QS .. "launcher"), { release = true })
+-- Toggle Island AI Chat directly (auto-focused to type immediately)
+hl.bind("SUPER + C", hl.dsp.exec_cmd(QS .. "chat"))
 
 -- Force-kill stubborn windows that ignore WM_DELETE_WINDOW (e.g. ONLYOFFICE / frozen games)
 hl.bind("SUPER + SHIFT + Q", hl.dsp.exec_cmd("sh -c 'pid=$(hyprctl -j activewindow | jq -r \".pid // empty\"); [ -n \"$pid\" ] && [ \"$pid\" -gt 1 ] && kill -9 \"$pid\"'"))

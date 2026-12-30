@@ -49,6 +49,9 @@ local QS = "qs -c " .. HOME .. "/.config/panacea ipc call pill "
 -- Tap Super alone -> Panacea launcher (alongside Super+Space)
 hl.bind("SUPER + Super_L", hl.dsp.exec_cmd(QS .. "launcher"), { release = true })
 
+-- Force-kill stubborn windows that ignore WM_DELETE_WINDOW (e.g. ONLYOFFICE / frozen games)
+hl.bind("SUPER + SHIFT + Q", hl.dsp.exec_cmd("sh -c 'pid=$(hyprctl -j activewindow | jq -r \".pid // empty\"); [ -n \"$pid\" ] && [ \"$pid\" -gt 1 ] && kill -9 \"$pid\"'"))
+
 -- Window cycling
 hl.bind("ALT + Tab",         hl.dsp.window.cycle_next())
 hl.bind("ALT + SHIFT + Tab", hl.dsp.window.cycle_next({ next = false }))

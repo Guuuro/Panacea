@@ -3287,10 +3287,9 @@ PanelWindow {
                 while (notifModel.count > 50) notifModel.remove(notifModel.count - 1);
             }
 
-            // Программа сама закрывает уведомление, когда оно потеряло смысл:
-            // Telegram делает это, как только сообщение прочитано в самом
-            // мессенджере. Раньше такая карточка всё равно висела в истории —
-            // теперь она уходит вместе с поводом.
+            // Программа сама закрывает уведомление (например Discord/Telegram
+            // после прочтения или таймера): убираем активную всплывашку и очередь,
+            // но саму запись оставляем в истории до ручной очистки.
             var nid = Number(n.id);
             var objs = root.notifObjs;
             objs[String(nid)] = n;
@@ -3300,7 +3299,7 @@ PanelWindow {
                 delete o[String(nid)];
                 root.notifObjs = o;
                 if (reason !== NotificationCloseReason.CloseRequested) return;
-                root.dropNotification(nid);
+                root.dropActiveToast(nid);
             });
 
             // Критичные показываем даже в режиме «не беспокоить»
@@ -3396,18 +3395,21 @@ PanelWindow {
         if (root.notifCurrent && Number(root.notifCurrent.id) === nid) root.dismissToast();
     }
 
+    // Убрать только активную всплывашку/очередь, не трогая историю
+    function dropActiveToast(nid) {
+        var q = root.toastQueue.filter(function (it) {
+            return !it.notif || Number(it.notif.id) !== nid;
+        });
+        if (q.length !== root.toastQueue.length) root.toastQueue = q;
+        if (root.notifCurrent && Number(root.notifCurrent.id) === nid) root.dismissToast();
+    }
+
     // Убрать уведомление из истории (и с экрана, если оно сейчас показывается)
     function dropNotification(nid) {
         for (var i = 0; i < notifModel.count; i++) {
             if (Number(notifModel.get(i).nId) === nid) { notifModel.remove(i); break; }
         }
-        // и из очереди карточек, до которой оно могло не дойти
-        var q = root.toastQueue.filter(function (it) {
-            return !it.notif || Number(it.notif.id) !== nid;
-        });
-        if (q.length !== root.toastQueue.length) root.toastQueue = q;
-
-        if (root.notifCurrent && Number(root.notifCurrent.id) === nid) root.dismissToast();
+        root.dropActiveToast(nid);
     }
 
     function dismissToast() {
